@@ -142,8 +142,6 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
   const [videoTitle, setVideoTitle] = useState('')
   // Web 预览端不再假装已登录，真实反映未登录状态并提供登录引导入口
   const [isSignedIn, setIsSignedIn] = useState(false)
-  const [nativeCanGoBack, setNativeCanGoBack] = useState(false)
-  const [nativeCanGoForward, setNativeCanGoForward] = useState(false)
 
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -241,17 +239,8 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
         await YouTubeStage.addListener('routeChanged', (ev) => {
           setCurrentUrl(ev.url)
           setIsSignedIn(ev.isSignedIn)
-          setNativeCanGoBack(ev.canGoBack)
-          setNativeCanGoForward(ev.canGoForward)
           setLoadError(null)
-
-          if (ev.videoId) {
-            setVideoId(ev.videoId)
-            if (ev.title) setVideoTitle(ev.title)
-            if (optionsRef.current.autoEnterStudy) {
-              optionsRef.current.onRouteEnterVideo?.(ev.videoId, ev.title || 'YouTube 视频')
-            }
-          }
+          // NOTE: 不再在浏览主页或登录弹窗中因网页跳转自动切入学习页，避免误跳回官方播放页
         }),
       )
 
@@ -260,6 +249,9 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
           setCurrentTime(ev.currentTime)
           setDuration(ev.duration)
           setIsPlaying(ev.isPlaying)
+          if (typeof ev.isMuted === 'boolean') {
+            setIsMuted(ev.isMuted)
+          }
           setPlaybackRateState(ev.playbackRate || 1.0)
           setIsBuffering(ev.isBuffering)
         }),
@@ -304,8 +296,9 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       )
 
       if (!disposed) {
+        // NOTE: 启动时挂载空白暗色页而非 YouTube 官网首页，避免后台预载并消耗流量
         await YouTubeStage.mount({
-          initialUrl: 'https://www.youtube.com/',
+          initialUrl: 'about:blank',
           preferOfficialChinese,
         })
         if (preferredQualityRef.current !== 'auto') {
@@ -589,12 +582,14 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
   )
 
   const toggleMute = useCallback(() => {
-    if (webControllerRef.current) {
+    if (isNative) {
+      void YouTubeStage.toggleMute()
+    } else if (webControllerRef.current) {
       webControllerRef.current.toggleMute()
     } else {
       setIsMuted((prev) => !prev)
     }
-  }, [])
+  }, [isNative])
 
   const setPlaybackQuality = useCallback(
     (quality: string) => {
@@ -648,13 +643,42 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       )
 
       if (isNative) {
+        void YouTubeStage.setCleanPlayerMode({ enabled: true })
         void YouTubeStage.loadUrl({ url: `https://www.youtube.com/watch?v=${targetVideoId}` })
-      } else {
-        void loadRealWebCaptions(targetVideoId, title)
       }
+      // iPad 原生端与桌面端均通过 Innertube 立即拉取真实字幕（秒出双语轨）
+      void loadRealWebCaptions(targetVideoId, title)
     },
     [isNative, loadRealWebCaptions, onRouteEnterVideo, recordWatchHistory],
   )
+
+  // 退出学习页时暂停、隐藏并卸载原生 WKWebView 当前视频页（彻底止音且不退回官方播放页，保留登录 Cookie）
+  const exitStudyVideo = useCallback(() => {
+    captionsAbortRef.current?.abort()
+    pendingWebPlayRef.current = false
+    holdSavedStateRef.current = null
+    setIsHoldSpeedBoosted(false)
+    setIsLooping(false)
+    setLoopedCueId(null)
+    lastLoopSeekAtRef.current = 0
+    setIsPlaying(false)
+    setCurrentTime(0)
+    setLoadError(null)
+    if (isNative) {
+      void YouTubeStage.stopPlayback()
+    } else if (webControllerRef.current) {
+      webControllerRef.current.pause()
+    }
+    setVideoId(null)
+    setVideoTitle('')
+    setCurrentUrl('https://www.youtube.com/')
+  }, [isNative])
+
+  const hideNativeWebView = useCallback(() => {
+    if (isNative) {
+      void YouTubeStage.stopPlayback()
+    }
+  }, [isNative])
 
   const openDemoVideo = useCallback(
     (video: DemoVideoItem) => {
@@ -751,7 +775,6 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
   const changeCategory = useCallback(
     (category: string) => {
       setActiveCategory(category)
-      if (isNative) return
       if (searchQuery.trim() || searchResults !== null) {
         setSearchQuery('')
         setSearchResults(null)
@@ -762,7 +785,7 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
         void refreshWebFeed(category)
       }
     },
-    [isNative, refreshWebFeed, searchQuery, searchResults],
+    [refreshWebFeed, searchQuery, searchResults],
   )
 
   const updateSearchQuery = useCallback((next: string) => {
@@ -783,48 +806,24 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
         setSearchQuery('')
         setSearchResults(null)
         const matched = DEMO_VIDEOS.find((v) => v.videoId === action.videoId)
-        if (!isNative) {
-          openRealVideo(action.videoId, matched?.title, matched?.durationSeconds, matched)
-          return
-        }
-        setCurrentUrl(action.url)
-        setLoadError(null)
-        showToast('正在打开 YouTube 视频…')
-        void YouTubeStage.loadUrl({ url: action.url })
+        openRealVideo(action.videoId, matched?.title, matched?.durationSeconds, matched)
         return
       }
 
       if (action.type === 'youtube-url') {
         setSearchQuery('')
         setSearchResults(null)
-        if (!isNative) {
-          showToast(`已识别站内链接，真机将直接跳转：${action.url}`)
-          return
-        }
-        setCurrentUrl(action.url)
-        setLoadError(null)
-        showToast('正在跳转 YouTube 站内页面…')
-        void YouTubeStage.loadUrl({ url: action.url })
+        showToast(`已识别站内链接，请直接粘贴视频链接观看：${action.url}`)
         return
       }
 
       setSearchQuery(action.query)
-      if (isNative) {
-        setCurrentUrl(action.searchUrl)
-        setLoadError(null)
-        void YouTubeStage.loadUrl({ url: action.searchUrl })
-      } else {
-        void runWebSearch(action.query, true)
-      }
+      void runWebSearch(action.query, true)
     },
-    [isNative, openRealVideo, runWebSearch, showToast],
+    [openRealVideo, runWebSearch, showToast],
   )
 
   const goBack = useCallback(() => {
-    if (isNative) {
-      void YouTubeStage.goBack()
-      return
-    }
     if (historyIndex <= 0) return
     const nextIdx = historyIndex - 1
     const target = historyStack[nextIdx]
@@ -836,13 +835,9 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       setSearchQuery(target.query)
       void runWebSearch(target.query, false)
     }
-  }, [historyIndex, historyStack, isNative, runWebSearch])
+  }, [historyIndex, historyStack, runWebSearch])
 
   const goForward = useCallback(() => {
-    if (isNative) {
-      void YouTubeStage.goForward()
-      return
-    }
     if (historyIndex >= historyStack.length - 1) return
     const nextIdx = historyIndex + 1
     const target = historyStack[nextIdx]
@@ -854,15 +849,10 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       setSearchQuery(target.query)
       void runWebSearch(target.query, false)
     }
-  }, [historyIndex, historyStack, isNative, runWebSearch])
+  }, [historyIndex, historyStack, runWebSearch])
 
   const reload = useCallback(() => {
     setLoadError(null)
-    if (isNative) {
-      void YouTubeStage.reload()
-      showToast('正在刷新页面…')
-      return
-    }
     if (searchQuery.trim() && searchResults !== null) {
       setIsRefreshing(true)
       void runWebSearch(searchQuery, false).finally(() => {
@@ -872,13 +862,14 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       return
     }
     void refreshWebFeed(activeCategory, '已刷新推荐视频')
-  }, [activeCategory, isNative, refreshWebFeed, runWebSearch, searchQuery, searchResults, showToast])
+  }, [activeCategory, refreshWebFeed, runWebSearch, searchQuery, searchResults, showToast])
 
   const reloadCurrentStudyVideo = useCallback(() => {
     setLoadError(null)
     if (isNative) {
       void YouTubeStage.reload()
-    } else if (videoId) {
+    }
+    if (videoId) {
       void loadRealWebCaptions(videoId, videoTitle)
     }
   }, [isNative, loadRealWebCaptions, videoId, videoTitle])
@@ -904,8 +895,8 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
     setCurrentUrl('https://www.youtube.com/')
   }, [isNative])
 
-  const canGoBack = isNative ? nativeCanGoBack : historyIndex > 0
-  const canGoForward = isNative ? nativeCanGoForward : historyIndex < historyStack.length - 1
+  const canGoBack = historyIndex > 0
+  const canGoForward = historyIndex < historyStack.length - 1
 
   return {
     isNative,
@@ -961,6 +952,8 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
     reload,
     reloadCurrentStudyVideo,
     openYouTubeLogin,
+    exitStudyVideo,
+    hideNativeWebView,
     clearWebData,
     handleWebControllerReady,
     handleWebPlaybackChange,

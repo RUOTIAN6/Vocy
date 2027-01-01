@@ -113,12 +113,18 @@ export function VideoStageSlot({
     }
 
     syncFrame()
+    const rafId = window.requestAnimationFrame(syncFrame)
+    const delayedTimer = window.setTimeout(syncFrame, 120)
     const observer = new ResizeObserver(syncFrame)
     observer.observe(el)
     window.addEventListener('resize', syncFrame)
+    window.addEventListener('orientationchange', syncFrame)
     return () => {
+      window.cancelAnimationFrame(rafId)
+      window.clearTimeout(delayedTimer)
       observer.disconnect()
       window.removeEventListener('resize', syncFrame)
+      window.removeEventListener('orientationchange', syncFrame)
     }
   }, [cornerRadius, isNative, layer, loadError])
 

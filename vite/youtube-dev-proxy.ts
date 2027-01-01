@@ -1,6 +1,5 @@
 import type { Plugin } from 'vite'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { CaptionTrack } from '../src/types/subtitle'
 import {
   alignOfficialTranslations,
   parseJson3Captions,
@@ -8,52 +7,15 @@ import {
   pickChineseCaptionTrack,
   pickPreferredCaptionTrack,
 } from '../src/services/youtube-captions'
-
-const VIDEO_ID_REGEX = /^[A-Za-z0-9_-]{11}$/
-const ANDROID_UA = 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip'
-const DESKTOP_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-
-const FEED_QUERY_POOLS: Record<string, string[]> = {
-  全部: [
-    'National Geographic documentary full episode',
-    'Veritasium science documentary',
-    '3Blue1Brown explained',
-    'Lex Fridman podcast highlight',
-    'TED talk inspiring ideas',
-    'Vox explained documentary',
-  ],
-  科技: [
-    'Veritasium technology engineering',
-    '3Blue1Brown deep learning',
-    'Fireship programming explained',
-    'Two Minute Papers AI',
-  ],
-  纪录片: [
-    'National Geographic full episode documentary',
-    'BBC Earth documentary',
-    'DW Documentary english',
-    'Vox borders documentary',
-  ],
-  播客: [
-    'Lex Fridman podcast clip',
-    'Huberman Lab podcast english',
-    'The Diary Of A CEO podcast',
-    'Conan O Brien podcast interview',
-  ],
-  英语学习: [
-    'TED talk english subtitles',
-    'BBC Learning English conversation',
-    'Stanford commencement speech',
-    'English shadowing practice natural speech',
-  ],
-  访谈: [
-    'Mariana van Zeller interview',
-    '60 Minutes full interview',
-    'Hot Ones interview',
-    'GQ actually me interview',
-  ],
-}
+import {
+  ANDROID_UA,
+  DESKTOP_UA,
+  VIDEO_ID_REGEX,
+  getFeedQueryForCategory,
+  isAllowedTimedTextUrl,
+  parseInnertubePlayerTracks,
+  parseYouTubeSearchHtml,
+} from '../src/services/youtube-parser'
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.statusCode = status
@@ -61,24 +23,7 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.end(JSON.stringify(payload))
 }
 
-function isAllowedTimedTextUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl)
-    return (
-      parsed.protocol === 'https:' &&
-      (parsed.hostname === 'www.youtube.com' || parsed.hostname === 'youtube.com') &&
-      parsed.pathname === '/api/timedtext'
-    )
-  } catch {
-    return false
-  }
-}
-
-async function fetchTrackCues(
-  videoId: string,
-  lang: string,
-  baseUrl: string,
-) {
+async function fetchTrackCues(videoId: string, lang: string, baseUrl: string) {
   const url = new URL(baseUrl)
   url.searchParams.set('fmt', 'json3')
 
@@ -114,18 +59,6 @@ async function fetchTrackCues(
   return []
 }
 
-function parseDurationToSeconds(text: string): number {
-  if (!text) return 0
-  const parts = text
-    .split(':')
-    .map((p) => Number(p))
-    .filter((n) => Number.isFinite(n))
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
-  if (parts.length === 2) return parts[0] * 60 + parts[1]
-  if (parts.length === 1) return parts[0]
-  return 0
-}
-
 async function handleSearch(query: string, res: ServerResponse): Promise<void> {
   const trimmed = query.trim()
   if (!trimmed) {
@@ -147,83 +80,7 @@ async function handleSearch(query: string, res: ServerResponse): Promise<void> {
   }
 
   const html = await resp.text()
-  const match = html.match(/var ytInitialData = (\{.*?\});<\/script>/)
-  if (!match) {
-    sendJson(res, 200, { videos: [] })
-    return
-  }
-
-  const data = JSON.parse(match[1]) as {
-    contents?: {
-      twoColumnSearchResultsRenderer?: {
-        primaryContents?: {
-          sectionListRenderer?: {
-            contents?: Array<{
-              itemSectionRenderer?: {
-                contents?: Array<{
-                  videoRenderer?: {
-                    videoId?: string
-                    title?: { runs?: Array<{ text?: string }>; simpleText?: string }
-                    ownerText?: { runs?: Array<{ text?: string }> }
-                    shortViewCountText?: { simpleText?: string }
-                    publishedTimeText?: { simpleText?: string }
-                    lengthText?: { simpleText?: string }
-                    thumbnail?: { thumbnails?: Array<{ url?: string }> }
-                  }
-                }>
-              }
-            }>
-          }
-        }
-      }
-    }
-  }
-
-  const sections =
-    data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer
-      ?.contents ?? []
-  const videos: Array<{
-    videoId: string
-    title: string
-    channelName: string
-    viewsText: string
-    publishedText: string
-    durationText: string
-    durationSeconds: number
-    thumbnailUrl: string
-  }> = []
-
-  const seen = new Set<string>()
-  for (const sec of sections) {
-    const items = sec.itemSectionRenderer?.contents ?? []
-    for (const item of items) {
-      const v = item.videoRenderer
-      if (!v?.videoId || !VIDEO_ID_REGEX.test(v.videoId) || seen.has(v.videoId)) continue
-      seen.add(v.videoId)
-
-      const title =
-        v.title?.runs?.map((r) => r.text ?? '').join('') || v.title?.simpleText || v.videoId
-      const durationText = v.lengthText?.simpleText ?? ''
-      const thumbs = v.thumbnail?.thumbnails ?? []
-      const thumbnailUrl =
-        thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`
-
-      videos.push({
-        videoId: v.videoId,
-        title,
-        channelName: v.ownerText?.runs?.[0]?.text ?? 'YouTube',
-        viewsText: v.shortViewCountText?.simpleText ?? '',
-        publishedText: v.publishedTimeText?.simpleText ?? '',
-        durationText: durationText || 'LIVE',
-        durationSeconds: parseDurationToSeconds(durationText),
-        thumbnailUrl,
-      })
-
-      if (videos.length >= 18) break
-    }
-    if (videos.length >= 18) break
-  }
-
+  const videos = parseYouTubeSearchHtml(html, 18)
   sendJson(res, 200, { videos })
 }
 
@@ -261,41 +118,8 @@ async function handleCaptions(
     return
   }
 
-  const pjson = (await playerResp.json()) as {
-    videoDetails?: { title?: string; lengthSeconds?: string; author?: string }
-    captions?: {
-      playerCaptionsTracklistRenderer?: {
-        captionTracks?: Array<{
-          languageCode?: string
-          baseUrl?: string
-          kind?: string
-          isTranslatable?: boolean
-          name?: { simpleText?: string; runs?: Array<{ text?: string }> }
-        }>
-      }
-    }
-  }
-
-  const rawTracks = pjson.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []
-  const tracks: CaptionTrack[] = rawTracks
-    .map((t) => {
-      const nameText =
-        t.name?.simpleText ??
-        t.name?.runs?.map((r) => r.text ?? '').join('') ??
-        t.languageCode ??
-        '字幕'
-      return {
-        languageCode: t.languageCode ?? 'und',
-        name: t.kind === 'asr' ? `${nameText} (自动)` : nameText,
-        baseUrl: t.baseUrl ?? '',
-        isAutoGenerated: t.kind === 'asr',
-        isTranslatable: Boolean(t.isTranslatable),
-      }
-    })
-    .filter((t) => isAllowedTimedTextUrl(t.baseUrl))
-
-  const title = pjson.videoDetails?.title ?? `YouTube 视频 (${videoId})`
-  const durationSeconds = Number(pjson.videoDetails?.lengthSeconds ?? 0) || 0
+  const pjson = await playerResp.json()
+  const { title, durationSeconds, tracks } = parseInnertubePlayerTracks(pjson, videoId)
 
   const preferred = pickPreferredCaptionTrack(tracks)
   if (!preferred) {
@@ -339,7 +163,7 @@ async function handleCaptions(
 
 /**
  * 仅在本地 dev/preview 服务器挂载的 YouTube 搜索与真实字幕代理插件
- * NOTE: 绕过浏览器匿名跨域与 timedtext 空响应限制；iPad 真机端直接走 WKWebView 同源登录态脚本。
+ * NOTE: 绕过桌面浏览器匿名跨域与 timedtext 空响应限制；iPad 真机端直接走 CapacitorHttp 原生 URLSession。
  */
 export function createYouTubeDevProxyPlugin(): Plugin {
   const attach = (
@@ -365,10 +189,8 @@ export function createYouTubeDevProxyPlugin(): Plugin {
 
         if (parsedUrl.pathname === '/feed') {
           const category = parsedUrl.searchParams.get('category') ?? '全部'
-          const seed = Math.abs(Number(parsedUrl.searchParams.get('seed') ?? 0) || 0)
-          const pool = FEED_QUERY_POOLS[category] ?? FEED_QUERY_POOLS['全部']
-          const chosenQuery = pool[seed % pool.length]
-          await handleSearch(chosenQuery, res)
+          const seed = Number(parsedUrl.searchParams.get('seed') ?? 0) || 0
+          await handleSearch(getFeedQueryForCategory(category, seed), res)
           return
         }
 

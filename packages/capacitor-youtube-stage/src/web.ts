@@ -53,6 +53,9 @@ export class YouTubeStageWeb extends WebPlugin implements YouTubeStagePlugin {
   async play(): Promise<void> {}
   async pause(): Promise<void> {}
   async togglePlay(): Promise<void> {}
+  async toggleMute(): Promise<void> {}
+  async stopPlayback(): Promise<void> {}
+  async setCanvasColor(_options: { hex: string }): Promise<void> {}
   async seekTo(_options: { time: number }): Promise<void> {}
   async setPlaybackRate(_options: { rate: number }): Promise<void> {}
   async setPlaybackQuality(_options: { quality: string }): Promise<void> {}

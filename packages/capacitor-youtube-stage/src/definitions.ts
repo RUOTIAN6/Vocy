@@ -34,6 +34,7 @@ export interface StagePlaybackEvent {
   currentTime: number
   duration: number
   isPlaying: boolean
+  isMuted?: boolean
   playbackRate: number
   isBuffering: boolean
 }
@@ -109,6 +110,9 @@ export interface YouTubeStagePlugin {
   play(): Promise<void>
   pause(): Promise<void>
   togglePlay(): Promise<void>
+  toggleMute(): Promise<void>
+  stopPlayback(): Promise<void>
+  setCanvasColor(options: { hex: string }): Promise<void>
   seekTo(options: { time: number }): Promise<void>
   setPlaybackRate(options: { rate: number }): Promise<void>
   setPlaybackQuality(options: { quality: string }): Promise<void>

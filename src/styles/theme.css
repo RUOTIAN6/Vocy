@@ -362,6 +362,16 @@ input[type='search']::-webkit-search-results-decoration {
 }
 
 /* 原生模式下让 React 容器背景透明，以便底层 YouTube WKWebView 直接透出 */
+html.is-native-ios,
+html.is-native-ios body,
+html.is-native-ios #root,
+html.is-native-ios [data-theme] {
+  /* NOTE: iOS WebKit 在设置 color-scheme: dark/light 时即使 isOpaque=false 仍会绘制不透明底色挡住底层视频 */
+  color-scheme: normal !important;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
 .app-root.is-native-transparent {
   background-color: transparent;
 }

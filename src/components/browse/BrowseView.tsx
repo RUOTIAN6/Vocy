@@ -11,7 +11,6 @@ import {
   PlaySquare,
   RefreshCw,
   User,
-  WifiOff,
   X,
 } from 'lucide-react'
 import type { DemoVideoItem, ThemeId } from '@/types/subtitle'
@@ -44,6 +43,7 @@ interface BrowseViewProps {
   onSubmitInput: (rawInput: string) => void
   onChangeTheme: (theme: ThemeId) => void
   onOpenYouTubeLogin: () => void
+  onStopNativeWebView?: () => void
   onOpenSettings: () => void
   onOpenDemoVideo: (video: DemoVideoItem) => void
   onResumeStudy: () => void
@@ -67,9 +67,9 @@ export function BrowseView({
   canGoBack,
   canGoForward,
   isRefreshing,
-  loadError,
+  loadError: _loadError,
   isSettingsOpen,
-  hasActiveVideo,
+  hasActiveVideo: _hasActiveVideo,
   theme,
   searchQuery,
   searchResults,
@@ -86,16 +86,18 @@ export function BrowseView({
   onSubmitInput,
   onChangeTheme,
   onOpenYouTubeLogin,
+  onStopNativeWebView,
   onOpenSettings,
   onOpenDemoVideo,
-  onResumeStudy,
+  onResumeStudy: _onResumeStudy,
 }: BrowseViewProps) {
   const isNative = Capacitor.isNativePlatform()
-  const stageSlotRef = useRef<HTMLDivElement | null>(null)
+  const nativeLoginSlotRef = useRef<HTMLDivElement | null>(null)
   const lastPromptedUrlRef = useRef<string>('')
   const [activeNav, setActiveNav] = useState<(typeof SIDEBAR_ITEMS)[number]['id']>('home')
   const [detectedClipboardUrl, setDetectedClipboardUrl] = useState<string | null>(null)
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
+  const [isNativeLoginOpen, setIsNativeLoginOpen] = useState(false)
 
   const displayedVideos = useMemo(() => {
     if (activeNav === 'history') {
@@ -154,15 +156,27 @@ export function BrowseView({
     }
   }, [isSettingsOpen])
 
-  // 同步原生 YouTube 网页浏览区域坐标与层级
+  // 浏览主页始终隐藏原生 YouTube 网页；仅当用户主动打开原生登录弹窗时置顶展示登录页
   useEffect(() => {
     if (!isNative) return
-    const el = stageSlotRef.current
-    if (!el) return
-
     void YouTubeStage.setCleanPlayerMode({ enabled: false })
 
-    const syncFrame = (): void => {
+    if (!isNativeLoginOpen) {
+      void YouTubeStage.updateFrame({
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+        cornerRadius: 0,
+        visible: false,
+        layer: 'back',
+      })
+      return
+    }
+
+    const el = nativeLoginSlotRef.current
+    if (!el) return
+    const syncLoginFrame = (): void => {
       const rect = el.getBoundingClientRect()
       void YouTubeStage.updateFrame({
         x: rect.left,
@@ -170,20 +184,22 @@ export function BrowseView({
         width: rect.width,
         height: rect.height,
         cornerRadius: 0,
-        visible: !loadError,
-        layer: isSettingsOpen || isAccountMenuOpen ? 'back' : 'front',
+        visible: true,
+        layer: isSettingsOpen ? 'back' : 'front',
       })
     }
 
-    syncFrame()
-    const observer = new ResizeObserver(syncFrame)
+    syncLoginFrame()
+    const rafId = window.requestAnimationFrame(syncLoginFrame)
+    const observer = new ResizeObserver(syncLoginFrame)
     observer.observe(el)
-    window.addEventListener('resize', syncFrame)
+    window.addEventListener('resize', syncLoginFrame)
     return () => {
+      window.cancelAnimationFrame(rafId)
       observer.disconnect()
-      window.removeEventListener('resize', syncFrame)
+      window.removeEventListener('resize', syncLoginFrame)
     }
-  }, [isAccountMenuOpen, isNative, isSettingsOpen, loadError])
+  }, [isNative, isNativeLoginOpen, isSettingsOpen])
 
   return (
     <div
@@ -192,7 +208,7 @@ export function BrowseView({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: isNative && !loadError ? 'transparent' : 'var(--bg-canvas)',
+        backgroundColor: isNative && isNativeLoginOpen ? 'transparent' : 'var(--bg-canvas)',
         position: 'relative',
       }}
     >
@@ -287,6 +303,9 @@ export function BrowseView({
               type="button"
               onClick={() => {
                 setIsAccountMenuOpen(false)
+                if (isNative) {
+                  setIsNativeLoginOpen(true)
+                }
                 onOpenYouTubeLogin()
               }}
               style={{
@@ -425,65 +444,55 @@ export function BrowseView({
         </div>
       ) : null}
 
-      {isNative ? (
+      {isNative && isNativeLoginOpen ? (
         <div
-          ref={stageSlotRef}
           style={{
-            flex: 1,
-            position: 'relative',
-            backgroundColor: loadError ? 'var(--bg-canvas)' : 'transparent',
+            position: 'fixed',
+            inset: 0,
+            zIndex: 65,
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            flexDirection: 'column',
+            backgroundColor: 'transparent',
           }}
         >
-          {loadError ? (
-            <div style={{ textAlign: 'center', padding: '24px' }}>
-              <WifiOff size={34} color="var(--text-primary)" style={{ marginBottom: '12px' }} />
-              <div style={{ fontSize: '16px', fontWeight: 600, marginBottom: '6px' }}>
-                视频或页面加载超时
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '18px' }}>
-                {loadError}
-              </div>
-              <button
-                type="button"
-                onClick={onReload}
-                style={{
-                  padding: '9px 26px',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--accent-on-solid)',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                }}
-              >
-                重试
-              </button>
-            </div>
-          ) : null}
-
-          {hasActiveVideo && !loadError && !isSettingsOpen && !isAccountMenuOpen ? (
+          <div
+            style={{
+              height: 'calc(54px + var(--safe-top))',
+              paddingTop: 'var(--safe-top)',
+              paddingLeft: 'calc(16px + var(--safe-left))',
+              paddingRight: 'calc(16px + var(--safe-right))',
+              backgroundColor: 'var(--bg-canvas)',
+              borderBottom: '1px solid var(--border-hairline)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
+              登录 YouTube 账号
+            </span>
             <button
               type="button"
-              onClick={onResumeStudy}
+              onClick={() => {
+                setIsNativeLoginOpen(false)
+                onStopNativeWebView?.()
+              }}
               style={{
-                position: 'fixed',
-                right: 'calc(20px + var(--safe-right))',
-                bottom: 'calc(24px + var(--safe-bottom))',
-                padding: '10px 18px',
+                height: '34px',
+                padding: '0 16px',
                 borderRadius: 'var(--radius-pill)',
                 backgroundColor: 'var(--accent)',
                 color: 'var(--accent-on-solid)',
                 fontSize: '13px',
                 fontWeight: 600,
-                boxShadow: 'var(--accent-shadow)',
-                zIndex: 20,
               }}
             >
-              返回当前学习视频
+              完成登录
             </button>
-          ) : null}
+          </div>
+          <div ref={nativeLoginSlotRef} style={{ flex: 1, backgroundColor: 'transparent' }} />
         </div>
       ) : (
         <div style={{ flex: 1, minHeight: 0, display: 'flex', backgroundColor: 'var(--bg-canvas)' }}>
@@ -639,7 +648,10 @@ export function BrowseView({
                 </div>
                 <button
                   type="button"
-                  onClick={onOpenYouTubeLogin}
+                  onClick={() => {
+                    if (isNative) setIsNativeLoginOpen(true)
+                    onOpenYouTubeLogin()
+                  }}
                   style={{
                     marginTop: '4px',
                     padding: '8px 18px',
@@ -654,7 +666,7 @@ export function BrowseView({
                   }}
                 >
                   <ExternalLink size={14} />
-                  <span>前往 YouTube 官方登录</span>
+                  <span>{isNative ? '前往 YouTube 登录' : '前往 YouTube 官方登录'}</span>
                 </button>
               </div>
             ) : displayedVideos.length === 0 ? (

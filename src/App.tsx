@@ -163,8 +163,9 @@ export function App() {
 
   const handleCloseStudy = useCallback(() => {
     expandSidebar()
+    player.exitStudyVideo()
     setScreen('browse')
-  }, [expandSidebar])
+  }, [expandSidebar, player])
 
   const handleOpenSettings = useCallback(() => {
     refreshCacheSize()
@@ -209,6 +210,7 @@ export function App() {
           onSubmitInput={player.navigateByInput}
           onChangeTheme={(theme) => updatePreferences({ theme })}
           onOpenYouTubeLogin={player.openYouTubeLogin}
+          onStopNativeWebView={player.hideNativeWebView}
           onOpenSettings={handleOpenSettings}
           onOpenDemoVideo={player.openDemoVideo}
           onResumeStudy={() => setScreen('study')}

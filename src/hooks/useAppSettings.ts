@@ -76,11 +76,16 @@ export function useAppSettings() {
     }
   }, [])
 
-  // 实时同步主题变量到根节点（非原生环境下同步 body 底色，避免浅色模式露黑边）
+  // 实时同步主题变量到根节点（原生端保持透明画布并同步底层容器颜色，避免遮挡视频画面）
   useEffect(() => {
     const preset = getThemePreset(preferences.theme)
     document.documentElement.dataset.theme = preset.id
-    if (!Capacitor.isNativePlatform()) {
+    if (Capacitor.isNativePlatform()) {
+      document.documentElement.classList.add('is-native-ios')
+      document.body.style.backgroundColor = 'transparent'
+      void YouTubeStage.setCanvasColor({ hex: preset.bodyBg })
+    } else {
+      document.documentElement.classList.remove('is-native-ios')
       document.body.style.backgroundColor = preset.bodyBg
     }
   }, [preferences.theme])

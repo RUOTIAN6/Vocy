@@ -23,6 +23,9 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
         CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "togglePlay", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "toggleMute", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopPlayback", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setCanvasColor", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "seekTo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPlaybackRate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPlaybackQuality", returnType: CAPPluginReturnPromise),
@@ -34,6 +37,7 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
 
     private let bridgeMessageName = "ytLearnBridge"
     private let defaultHomeUrl = "https://www.youtube.com/"
+    private let blankCanvasHtml = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:0;background:#0d0b0a;'></body></html>"
     private let allowedQualities: Set<String> = [
         "auto", "default", "highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small", "tiny"
     ]
@@ -42,6 +46,7 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
 
     private var youtubeWebView: WKWebView?
     private var preferOfficialChinese = true
+    private var cleanPlayerModeEnabled = false
 
     override public func load() {
         super.load()
@@ -50,12 +55,28 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
         }
     }
 
+    private func colorFromHex(_ raw: String) -> UIColor? {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard cleaned.count == 6, let value = UInt64(cleaned, radix: 16) else {
+            return nil
+        }
+        let r = CGFloat((value >> 16) & 0xff) / 255.0
+        let g = CGFloat((value >> 8) & 0xff) / 255.0
+        let b = CGFloat(value & 0xff) / 255.0
+        return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+    }
+
     private func configureTransparentCapacitorWebView() {
         guard let capWebView = self.bridge?.webView else { return }
         capWebView.isOpaque = false
         capWebView.backgroundColor = .clear
+        capWebView.scrollView.isOpaque = false
         capWebView.scrollView.backgroundColor = .clear
-        capWebView.superview?.backgroundColor = UIColor(red: 11/255, green: 11/255, blue: 14/255, alpha: 1.0)
+        // NOTE: iOS 15+ 需同步清空 underPageBackgroundColor，避免透明页底层仍绘制纯色画布遮住视频
+        if #available(iOS 15.0, *) {
+            capWebView.underPageBackgroundColor = .clear
+        }
+        capWebView.superview?.backgroundColor = UIColor(red: 13/255, green: 11/255, blue: 10/255, alpha: 1.0)
     }
 
     private func isAllowedHttpUrl(_ raw: String) -> URL? {
@@ -129,7 +150,9 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
         container.insertSubview(webView, belowSubview: capWebView)
         youtubeWebView = webView
 
-        if let url = isAllowedHttpUrl(initialUrl) ?? isAllowedHttpUrl(defaultHomeUrl) {
+        if initialUrl.isEmpty || initialUrl == "about:blank" {
+            webView.loadHTMLString(blankCanvasHtml, baseURL: nil)
+        } else if let url = isAllowedHttpUrl(initialUrl) ?? isAllowedHttpUrl(defaultHomeUrl) {
             webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 20))
         }
         return webView
@@ -174,10 +197,18 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
                 return
             }
 
+            let originOffset = capWebView.frame.origin
             webView.isHidden = !visible || width <= 1 || height <= 1
-            webView.frame = CGRect(x: x, y: y, width: width, height: height)
+            webView.frame = CGRect(
+                x: originOffset.x + x,
+                y: originOffset.y + y,
+                width: width,
+                height: height
+            )
             webView.layer.cornerRadius = CGFloat(max(0, cornerRadius))
             webView.layer.masksToBounds = cornerRadius > 0
+            webView.setNeedsLayout()
+            webView.layoutIfNeeded()
 
             if layer == "back" {
                 container.insertSubview(webView, belowSubview: capWebView)
@@ -190,6 +221,7 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
 
     @objc func setCleanPlayerMode(_ call: CAPPluginCall) {
         let enabled = call.getBool("enabled") ?? false
+        cleanPlayerModeEnabled = enabled
         evaluateOnPlayer("window.__ytLearn && window.__ytLearn.setCleanPlayerMode(\(enabled ? "true" : "false"));")
         call.resolve()
     }
@@ -264,6 +296,44 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
     @objc func togglePlay(_ call: CAPPluginCall) {
         evaluateOnPlayer("window.__ytLearn && window.__ytLearn.togglePlay();")
         call.resolve()
+    }
+
+    @objc func toggleMute(_ call: CAPPluginCall) {
+        evaluateOnPlayer("window.__ytLearn && window.__ytLearn.toggleMute();")
+        call.resolve()
+    }
+
+    @objc func stopPlayback(_ call: CAPPluginCall) {
+        cleanPlayerModeEnabled = false
+        DispatchQueue.main.async { [weak self] in
+            guard let self else {
+                call.resolve()
+                return
+            }
+            if let webView = self.youtubeWebView {
+                webView.evaluateJavaScript("window.__ytLearn && window.__ytLearn.pause(); window.__ytLearn && window.__ytLearn.setCleanPlayerMode(false);", completionHandler: nil)
+                webView.isHidden = true
+                // 卸载当前视频页彻底止音，同时保留 WKWebsiteDataStore 中的登录 Cookie
+                webView.loadHTMLString(self.blankCanvasHtml, baseURL: nil)
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func setCanvasColor(_ call: CAPPluginCall) {
+        let rawHex = call.getString("hex") ?? "#0d0b0a"
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let capWebView = self.bridge?.webView else {
+                call.resolve()
+                return
+            }
+            if let color = self.colorFromHex(rawHex) {
+                capWebView.superview?.backgroundColor = color
+                self.youtubeWebView?.backgroundColor = color
+                self.youtubeWebView?.scrollView.backgroundColor = color
+            }
+            call.resolve()
+        }
     }
 
     @objc func seekTo(_ call: CAPPluginCall) {
@@ -373,7 +443,9 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
     // MARK: - WKNavigationDelegate & WKUIDelegate
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        evaluateOnPlayer("window.__ytLearn && window.__ytLearn.setPreferOfficialChinese(\(preferOfficialChinese ? "true" : "false")); window.__ytLearn && window.__ytLearn.refreshRoute();")
+        let cleanFlag = cleanPlayerModeEnabled ? "true" : "false"
+        let zhFlag = preferOfficialChinese ? "true" : "false"
+        evaluateOnPlayer("window.__ytLearn && window.__ytLearn.setPreferOfficialChinese(\(zhFlag)); window.__ytLearn && window.__ytLearn.setCleanPlayerMode(\(cleanFlag)); window.__ytLearn && window.__ytLearn.refreshRoute();")
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

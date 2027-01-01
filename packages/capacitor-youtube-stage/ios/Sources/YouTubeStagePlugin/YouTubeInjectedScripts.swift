@@ -120,14 +120,19 @@ enum YouTubeInjectedScripts {
           var style = document.createElement('style');
           style.id = STYLE_ID;
           style.textContent = [
-            'html.yt-learn-clean-active, html.yt-learn-clean-active body { overflow: hidden !important; background: #000 !important; margin: 0 !important; padding: 0 !important; }',
-            'html.yt-learn-clean-active ytd-masthead, html.yt-learn-clean-active #masthead-container, html.yt-learn-clean-active #secondary, html.yt-learn-clean-active #below, html.yt-learn-clean-active #comments, html.yt-learn-clean-active #related, html.yt-learn-clean-active ytd-mini-guide-renderer, html.yt-learn-clean-active tp-yt-app-drawer { display: none !important; }',
+            'html.yt-learn-clean-active, html.yt-learn-clean-active body { overflow: hidden !important; background: #000 !important; margin: 0 !important; padding: 0 !important; width: 100vw !important; height: 100vh !important; }',
+            'html.yt-learn-clean-active ytd-masthead, html.yt-learn-clean-active #masthead-container, html.yt-learn-clean-active #secondary, html.yt-learn-clean-active #below, html.yt-learn-clean-active #comments, html.yt-learn-clean-active #related, html.yt-learn-clean-active ytd-mini-guide-renderer, html.yt-learn-clean-active tp-yt-app-drawer, html.yt-learn-clean-active ytd-consent-bump-v2-lightbox { display: none !important; }',
             'html.yt-learn-clean-active ytd-page-manager { margin-top: 0 !important; margin-left: 0 !important; }',
-            'html.yt-learn-clean-active ytd-watch-flexy #columns, html.yt-learn-clean-active ytd-watch-flexy #primary, html.yt-learn-clean-active ytd-watch-flexy #primary-inner, html.yt-learn-clean-active ytd-watch-flexy #player, html.yt-learn-clean-active ytd-watch-flexy #player-container-outer, html.yt-learn-clean-active ytd-watch-flexy #player-container-inner, html.yt-learn-clean-active ytd-watch-flexy #player-container, html.yt-learn-clean-active ytd-watch-flexy #ytd-player, html.yt-learn-clean-active #movie_player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; z-index: 999999 !important; background: #000 !important; }',
-            'html.yt-learn-clean-active .ytp-chrome-bottom, html.yt-learn-clean-active .ytp-chrome-top, html.yt-learn-clean-active .ytp-fullscreen-button, html.yt-learn-clean-active .ytp-ce-element, html.yt-learn-clean-active .ytp-caption-window-container { display: none !important; opacity: 0 !important; pointer-events: none !important; }',
-            'html.yt-learn-clean-active video.html5-main-video { width: 100% !important; height: 100% !important; left: 0 !important; top: 0 !important; object-fit: contain !important; }'
+            'html.yt-learn-clean-active ytd-watch-flexy #columns, html.yt-learn-clean-active ytd-watch-flexy #primary, html.yt-learn-clean-active ytd-watch-flexy #primary-inner, html.yt-learn-clean-active ytd-watch-flexy #player, html.yt-learn-clean-active ytd-watch-flexy #player-container-outer, html.yt-learn-clean-active ytd-watch-flexy #player-container-inner, html.yt-learn-clean-active ytd-watch-flexy #player-container, html.yt-learn-clean-active ytd-watch-flexy #ytd-player, html.yt-learn-clean-active #movie_player, html.yt-learn-clean-active .html5-video-container { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; z-index: 999999 !important; background: #000 !important; }',
+            'html.yt-learn-clean-active .ytp-chrome-bottom, html.yt-learn-clean-active .ytp-chrome-top, html.yt-learn-clean-active .ytp-fullscreen-button, html.yt-learn-clean-active .ytp-ce-element, html.yt-learn-clean-active .ytp-caption-window-container, html.yt-learn-clean-active .ytp-cued-thumbnail-overlay, html.yt-learn-clean-active .ytp-pause-overlay, html.yt-learn-clean-active .ytp-watermark, html.yt-learn-clean-active .ytp-gradient-top, html.yt-learn-clean-active .ytp-gradient-bottom, html.yt-learn-clean-active .ytp-spinner { display: none !important; opacity: 0 !important; pointer-events: none !important; }',
+            'html.yt-learn-clean-active video.html5-main-video { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; background: #000 !important; opacity: 1 !important; visibility: visible !important; z-index: 1 !important; }'
           ].join('\n');
           document.head.appendChild(style);
+        }
+        try {
+          window.dispatchEvent(new Event('resize'));
+        } catch (err) {
+          // 忽略事件派发异常
         }
       }
 
@@ -470,11 +475,21 @@ enum YouTubeInjectedScripts {
 
       function emitPlaybackState() {
         var video = getVideoEl();
+        var player = getPlayerApi();
         if (!video) return;
+        var muted = Boolean(video.muted);
+        try {
+          if (player && typeof player.isMuted === 'function') {
+            muted = Boolean(player.isMuted());
+          }
+        } catch (err) {
+          // 忽略播放器过渡期异常
+        }
         post('playbackState', {
           currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
           duration: Number.isFinite(video.duration) ? video.duration : 0,
           isPlaying: !video.paused && !video.ended,
+          isMuted: muted,
           playbackRate: video.playbackRate || 1,
           isBuffering: video.readyState < 3
         });
@@ -486,32 +501,85 @@ enum YouTubeInjectedScripts {
           state.preferOfficialChinese = Boolean(enabled);
         },
         play: function () {
+          var player = getPlayerApi();
+          if (player && typeof player.playVideo === 'function') {
+            try { player.playVideo(); } catch (err) {}
+          }
           var v = getVideoEl();
-          if (v) v.play().catch(function () {});
+          if (v && v.paused) v.play().catch(function () {});
+          emitPlaybackState();
         },
         pause: function () {
+          var player = getPlayerApi();
+          if (player && typeof player.pauseVideo === 'function') {
+            try { player.pauseVideo(); } catch (err) {}
+          }
           var v = getVideoEl();
-          if (v) v.pause();
+          if (v && !v.paused) v.pause();
+          emitPlaybackState();
         },
         togglePlay: function () {
+          var player = getPlayerApi();
           var v = getVideoEl();
+          if (player && typeof player.getPlayerState === 'function') {
+            try {
+              var st = player.getPlayerState();
+              if (st === 1 || st === 3) player.pauseVideo();
+              else player.playVideo();
+              emitPlaybackState();
+              return;
+            } catch (err) {}
+          }
           if (!v) return;
           if (v.paused) v.play().catch(function () {});
           else v.pause();
+          emitPlaybackState();
+        },
+        toggleMute: function () {
+          var player = getPlayerApi();
+          if (player && typeof player.isMuted === 'function') {
+            try {
+              if (player.isMuted()) player.unMute();
+              else player.mute();
+              emitPlaybackState();
+              return;
+            } catch (err) {}
+          }
+          var v = getVideoEl();
+          if (v) {
+            v.muted = !v.muted;
+            emitPlaybackState();
+          }
         },
         seekTo: function (time) {
+          if (!Number.isFinite(time)) return;
+          var safe = Math.max(0, time);
+          var player = getPlayerApi();
+          if (player && typeof player.seekTo === 'function') {
+            try {
+              player.seekTo(safe, true);
+              emitPlaybackState();
+              return;
+            } catch (err) {}
+          }
           var v = getVideoEl();
-          if (v && Number.isFinite(time)) {
-            v.currentTime = Math.max(0, Math.min(Number.isFinite(v.duration) ? v.duration : time, time));
+          if (v) {
+            v.currentTime = Math.max(0, Math.min(Number.isFinite(v.duration) ? v.duration : safe, safe));
             emitPlaybackState();
           }
         },
         setPlaybackRate: function (rate) {
-          var v = getVideoEl();
-          if (v && Number.isFinite(rate)) {
-            v.playbackRate = Math.max(0.5, Math.min(2.0, rate));
-            emitPlaybackState();
+          if (!Number.isFinite(rate)) return;
+          var clamped = Math.max(0.5, Math.min(2.0, rate));
+          var player = getPlayerApi();
+          if (player && typeof player.setPlaybackRate === 'function') {
+            try { player.setPlaybackRate(clamped); } catch (err) {}
           }
+          var v = getVideoEl();
+          if (v) {
+            v.playbackRate = clamped;
+          }
+          emitPlaybackState();
         },
         setPlaybackQuality: applyPlaybackQuality,
         selectCaptionTrack: function (languageCode, baseUrl) {
@@ -527,7 +595,12 @@ enum YouTubeInjectedScripts {
       };
 
       window.addEventListener('yt-navigate-finish', function () {
-        setTimeout(function () { emitRouteIfChanged(true); }, 200);
+        setTimeout(function () {
+          if (state.cleanPlayerMode) {
+            setCleanPlayerMode(true);
+          }
+          emitRouteIfChanged(true);
+        }, 200);
       });
       window.addEventListener('popstate', function () {
         setTimeout(function () { emitRouteIfChanged(true); }, 150);
