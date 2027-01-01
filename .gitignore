@@ -1,0 +1,18 @@
+/node_modules/
+/dist/
+/public/dict/
+# 仅忽略 Capacitor 在仓库根目录生成的 iOS 工程，保留本地原生插件源码 packages/capacitor-youtube-stage/ios/
+/ios/
+/build/
+*.ipa
+*.xcarchive
+*.p12
+*.mobileprovision
+*.cer
+*.key
+*.pem
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local

@@ -1,0 +1,569 @@
+:root,
+[data-theme='amber'] {
+  /* 默认主题：暗夜琥珀（Obsidian Amber） */
+  color-scheme: dark;
+  --bg-canvas: #0d0b0a;
+  --bg-panel: #171412;
+  --bg-input: #1b1715;
+  --bg-group-row: #211c19;
+  --bg-elevated: #26201c;
+  --bg-popover: rgba(36, 30, 26, 0.94);
+  --bg-circle-btn: #28221e;
+  --bg-circle-hover: #352d27;
+  --bg-play-disc: #342c26;
+  --play-disc-fg: #fff7e6;
+  --bg-nav-active: #241e19;
+  --bg-avatar: #2f251b;
+  --bg-avatar-grad: linear-gradient(135deg, #4b361c, #211b17);
+  --bg-avatar-off: #544b44;
+  --bg-chip-active: #f5f2eb;
+  --text-on-chip-active: #14100d;
+
+  --bg-track: #302823;
+  --bg-handle: #4a3f37;
+  --bg-switch-off: #38302b;
+  --bg-mask-start: #29231f;
+  --bg-mask-mid: #322a24;
+  --bg-stage: #120f0d;
+  --bg-stage-gradient: radial-gradient(circle at 38% 34%, #352716 0%, #191410 50%, #0d0b0a 100%);
+  --bg-stage-orb: radial-gradient(circle, rgba(251, 191, 36, 0.24) 0%, rgba(245, 158, 11, 0.06) 70%);
+  --bg-thumb-glow: radial-gradient(circle at 28% 28%, rgba(251, 191, 36, 0.22), transparent 55%);
+  --bg-duration-pill: rgba(13, 11, 10, 0.85);
+  --bg-backdrop: rgba(8, 6, 5, 0.72);
+  --bg-modal-shadow: 0 28px 64px rgba(0, 0, 0, 0.68);
+  --bg-popover-shadow: 0 20px 44px rgba(0, 0, 0, 0.58);
+  --bg-float-top: linear-gradient(180deg, rgba(13, 11, 10, 0.86) 0%, rgba(13, 11, 10, 0) 100%);
+
+  --border-hairline: #26201c;
+  --border-subtle: #2f2823;
+  --border-popover: #3a312b;
+
+  --accent: #f59e0b;
+  --accent-bright: #fbbf24;
+  --accent-on-solid: #17120a;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-tint-subtle: rgba(245, 158, 11, 0.07);
+  --accent-tint-medium: rgba(245, 158, 11, 0.14);
+  --accent-border: rgba(251, 191, 36, 0.34);
+  --accent-ring: rgba(245, 158, 11, 0.26);
+  --accent-glow: rgba(251, 191, 36, 0.38);
+  --accent-shadow: 0 8px 24px rgba(245, 158, 11, 0.36);
+
+  --text-primary: #f5f2eb;
+  --text-secondary: #a89f94;
+  --text-dim: #71685f;
+  --thumb-label: rgba(245, 242, 235, 0.76);
+
+  --success-bg: #1d3a2b;
+  --success-text: #4ade80;
+  --danger-bg: rgba(248, 113, 113, 0.14);
+  --danger-text: #f87171;
+  --danger-tint: rgba(248, 113, 113, 0.08);
+  --scrollbar-thumb: rgba(168, 159, 148, 0.28);
+
+  --radius-panel: 18px;
+  --radius-modal: 24px;
+  --radius-popover: 16px;
+  --radius-pill: 999px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+[data-theme='ocean'] {
+  color-scheme: dark;
+  --bg-canvas: #090c12;
+  --bg-panel: #121722;
+  --bg-input: #151b28;
+  --bg-group-row: #1a2130;
+  --bg-elevated: #1f2738;
+  --bg-popover: rgba(24, 31, 46, 0.94);
+  --bg-circle-btn: #1f2736;
+  --bg-circle-hover: #293347;
+  --bg-play-disc: #283246;
+  --play-disc-fg: #f1f5f9;
+  --bg-nav-active: #1b2333;
+  --bg-avatar: #1d283d;
+  --bg-avatar-grad: linear-gradient(135deg, #25406b, #161d2b);
+  --bg-avatar-off: #4a5568;
+  --bg-chip-active: #f1f5f9;
+  --text-on-chip-active: #090c12;
+
+  --bg-track: #242e42;
+  --bg-handle: #3a4761;
+  --bg-switch-off: #2c374f;
+  --bg-mask-start: #1e2636;
+  --bg-mask-mid: #252f42;
+  --bg-stage: #0d111a;
+  --bg-stage-gradient: radial-gradient(circle at 38% 34%, #182a45 0%, #0f1522 52%, #090c12 100%);
+  --bg-stage-orb: radial-gradient(circle, rgba(96, 165, 250, 0.24) 0%, rgba(59, 130, 246, 0.06) 70%);
+  --bg-thumb-glow: radial-gradient(circle at 28% 28%, rgba(96, 165, 250, 0.24), transparent 55%);
+  --bg-duration-pill: rgba(9, 12, 18, 0.85);
+  --bg-backdrop: rgba(5, 7, 12, 0.72);
+  --bg-modal-shadow: 0 28px 64px rgba(0, 0, 0, 0.68);
+  --bg-popover-shadow: 0 20px 44px rgba(0, 0, 0, 0.58);
+  --bg-float-top: linear-gradient(180deg, rgba(9, 12, 18, 0.86) 0%, rgba(9, 12, 18, 0) 100%);
+
+  --border-hairline: #1d2536;
+  --border-subtle: #253046;
+  --border-popover: #313e59;
+
+  --accent: #3b82f6;
+  --accent-bright: #60a5fa;
+  --accent-on-solid: #ffffff;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-tint-subtle: rgba(59, 130, 246, 0.07);
+  --accent-tint-medium: rgba(59, 130, 246, 0.15);
+  --accent-border: rgba(96, 165, 250, 0.36);
+  --accent-ring: rgba(59, 130, 246, 0.28);
+  --accent-glow: rgba(96, 165, 250, 0.4);
+  --accent-shadow: 0 8px 24px rgba(59, 130, 246, 0.38);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-dim: #64748b;
+  --thumb-label: rgba(241, 245, 249, 0.76);
+  --scrollbar-thumb: rgba(148, 163, 184, 0.28);
+}
+
+[data-theme='emerald'] {
+  color-scheme: dark;
+  --bg-canvas: #090e0c;
+  --bg-panel: #121a16;
+  --bg-input: #151e19;
+  --bg-group-row: #1a241f;
+  --bg-elevated: #202c26;
+  --bg-popover: rgba(25, 35, 30, 0.94);
+  --bg-circle-btn: #1f2b25;
+  --bg-circle-hover: #293830;
+  --bg-play-disc: #283830;
+  --play-disc-fg: #ecfdf5;
+  --bg-nav-active: #1a2620;
+  --bg-avatar: #1c2e25;
+  --bg-avatar-grad: linear-gradient(135deg, #1b4d38, #14211b);
+  --bg-avatar-off: #4a5c53;
+  --bg-chip-active: #ecfdf5;
+  --text-on-chip-active: #090e0c;
+
+  --bg-track: #24332c;
+  --bg-handle: #384f44;
+  --bg-switch-off: #2c3e35;
+  --bg-mask-start: #1d2822;
+  --bg-mask-mid: #24322b;
+  --bg-stage: #0c120f;
+  --bg-stage-gradient: radial-gradient(circle at 38% 34%, #163327 0%, #0e1813 52%, #090e0c 100%);
+  --bg-stage-orb: radial-gradient(circle, rgba(52, 211, 153, 0.22) 0%, rgba(16, 185, 129, 0.06) 70%);
+  --bg-thumb-glow: radial-gradient(circle at 28% 28%, rgba(52, 211, 153, 0.22), transparent 55%);
+  --bg-duration-pill: rgba(9, 14, 12, 0.85);
+  --bg-backdrop: rgba(5, 8, 7, 0.72);
+  --bg-modal-shadow: 0 28px 64px rgba(0, 0, 0, 0.68);
+  --bg-popover-shadow: 0 20px 44px rgba(0, 0, 0, 0.58);
+  --bg-float-top: linear-gradient(180deg, rgba(9, 14, 12, 0.86) 0%, rgba(9, 14, 12, 0) 100%);
+
+  --border-hairline: #1d2a24;
+  --border-subtle: #24352d;
+  --border-popover: #2f453b;
+
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --accent-on-solid: #052218;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-tint-subtle: rgba(16, 185, 129, 0.07);
+  --accent-tint-medium: rgba(16, 185, 129, 0.14);
+  --accent-border: rgba(52, 211, 153, 0.34);
+  --accent-ring: rgba(16, 185, 129, 0.26);
+  --accent-glow: rgba(52, 211, 153, 0.38);
+  --accent-shadow: 0 8px 24px rgba(16, 185, 129, 0.34);
+
+  --text-primary: #ecfdf5;
+  --text-secondary: #8ea69a;
+  --text-dim: #5c7368;
+  --thumb-label: rgba(236, 253, 245, 0.78);
+  --scrollbar-thumb: rgba(142, 166, 154, 0.28);
+}
+
+[data-theme='paper'] {
+  color-scheme: light;
+  --bg-canvas: #f3f4f6;
+  --bg-panel: #ffffff;
+  --bg-input: #eceef2;
+  --bg-group-row: #f7f8fa;
+  --bg-elevated: #ffffff;
+  --bg-popover: rgba(255, 255, 255, 0.96);
+  --bg-circle-btn: #e5e7eb;
+  --bg-circle-hover: #d8dce3;
+  --bg-play-disc: #18181b;
+  --play-disc-fg: #ffffff;
+  --bg-nav-active: #e5e7ef;
+  --bg-avatar: #e0e7ff;
+  --bg-avatar-grad: linear-gradient(135deg, #c7d2fe, #e0e7ff);
+  --bg-avatar-off: #9ca3af;
+  --bg-chip-active: #111827;
+  --text-on-chip-active: #ffffff;
+
+  --bg-track: #d4d8e1;
+  --bg-handle: #c3c8d4;
+  --bg-switch-off: #cbd5e1;
+  --bg-mask-start: #e2e5eb;
+  --bg-mask-mid: #d5d9e2;
+  --bg-stage: #14151a;
+  --bg-stage-gradient: radial-gradient(circle at 38% 34%, #272b3d 0%, #161822 54%, #0f1118 100%);
+  --bg-stage-orb: radial-gradient(circle, rgba(129, 140, 248, 0.28) 0%, rgba(79, 70, 229, 0.08) 70%);
+  --bg-thumb-glow: radial-gradient(circle at 28% 28%, rgba(129, 140, 248, 0.24), transparent 55%);
+  --bg-duration-pill: rgba(17, 24, 39, 0.84);
+  --bg-backdrop: rgba(17, 24, 39, 0.36);
+  --bg-modal-shadow: 0 28px 64px rgba(17, 24, 39, 0.18);
+  --bg-popover-shadow: 0 18px 40px rgba(17, 24, 39, 0.14);
+  --bg-float-top: linear-gradient(180deg, rgba(13, 15, 22, 0.82) 0%, rgba(13, 15, 22, 0) 100%);
+
+  --border-hairline: #e5e7eb;
+  --border-subtle: #d9dde5;
+  --border-popover: #d1d5db;
+
+  --accent: #4f46e5;
+  --accent-bright: #4338ca;
+  --accent-on-solid: #ffffff;
+  --accent-soft: rgba(79, 70, 229, 0.12);
+  --accent-tint-subtle: rgba(79, 70, 229, 0.07);
+  --accent-tint-medium: rgba(79, 70, 229, 0.12);
+  --accent-border: rgba(79, 70, 229, 0.28);
+  --accent-ring: rgba(79, 70, 229, 0.22);
+  --accent-glow: rgba(79, 70, 229, 0.32);
+  --accent-shadow: 0 8px 24px rgba(79, 70, 229, 0.28);
+
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-dim: #9ca3af;
+  --thumb-label: rgba(249, 250, 251, 0.88);
+
+  --success-bg: #dcfce7;
+  --success-text: #15803d;
+  --danger-bg: rgba(220, 38, 38, 0.1);
+  --danger-text: #dc2626;
+  --danger-tint: rgba(220, 38, 38, 0.06);
+  --scrollbar-thumb: rgba(107, 114, 128, 0.32);
+}
+
+[data-theme='trancy'] {
+  color-scheme: dark;
+  --bg-canvas: #0b0b0e;
+  --bg-panel: #16161b;
+  --bg-input: #18181f;
+  --bg-group-row: #1f1f27;
+  --bg-elevated: #22222a;
+  --bg-popover: rgba(34, 34, 42, 0.94);
+  --bg-circle-btn: #25252c;
+  --bg-circle-hover: #2f2f38;
+  --bg-play-disc: #303038;
+  --play-disc-fg: #ffffff;
+  --bg-nav-active: #1f1f28;
+  --bg-avatar: #2b2838;
+  --bg-avatar-grad: linear-gradient(135deg, #3c3255, #1e1e26);
+  --bg-avatar-off: #52525e;
+  --bg-chip-active: #f2f2f7;
+  --text-on-chip-active: #0b0b0e;
+
+  --bg-track: #2c2c36;
+  --bg-handle: #3a3a45;
+  --bg-switch-off: #34343f;
+  --bg-mask-start: #272731;
+  --bg-mask-mid: #2d2d39;
+  --bg-stage: #121217;
+  --bg-stage-gradient: radial-gradient(circle at 38% 34%, #2d243b 0%, #17141d 48%, #0d0d12 100%);
+  --bg-stage-orb: radial-gradient(circle, rgba(167, 139, 250, 0.22) 0%, rgba(139, 92, 246, 0.06) 70%);
+  --bg-thumb-glow: radial-gradient(circle at 28% 28%, rgba(167, 139, 250, 0.22), transparent 55%);
+  --bg-duration-pill: rgba(11, 11, 14, 0.85);
+  --bg-backdrop: rgba(6, 6, 9, 0.72);
+  --bg-modal-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+  --bg-popover-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+  --bg-float-top: linear-gradient(180deg, rgba(11, 11, 14, 0.86) 0%, rgba(11, 11, 14, 0) 100%);
+
+  --border-hairline: #24242b;
+  --border-subtle: #2a2a34;
+  --border-popover: #32323d;
+
+  --accent: #8b5cf6;
+  --accent-bright: #a78bfa;
+  --accent-on-solid: #ffffff;
+  --accent-soft: rgba(139, 92, 246, 0.16);
+  --accent-tint-subtle: rgba(139, 92, 246, 0.06);
+  --accent-tint-medium: rgba(139, 92, 246, 0.14);
+  --accent-border: rgba(167, 139, 250, 0.35);
+  --accent-ring: rgba(139, 92, 246, 0.25);
+  --accent-glow: rgba(167, 139, 250, 0.35);
+  --accent-shadow: 0 8px 24px rgba(139, 92, 246, 0.42);
+
+  --text-primary: #f2f2f7;
+  --text-secondary: #9a9aa6;
+  --text-dim: #686874;
+  --thumb-label: rgba(242, 242, 247, 0.72);
+  --scrollbar-thumb: rgba(154, 154, 166, 0.28);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* 隐藏浏览器原生 search 清空按钮，避免与自定义清空图标重复 */
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration {
+  display: none;
+}
+
+.app-root {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+/* 原生模式下让 React 容器背景透明，以便底层 YouTube WKWebView 直接透出 */
+.app-root.is-native-transparent {
+  background-color: transparent;
+}
+
+.circle-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-circle-btn);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  flex-shrink: 0;
+}
+
+.circle-icon-btn:hover {
+  background-color: var(--bg-circle-hover);
+}
+
+.circle-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.circle-icon-btn.is-active {
+  background-color: var(--accent-soft);
+  color: var(--accent-bright);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+
+/* 柔和模糊遮罩条（用于仅英 / 仅中 / 盲听模式，轻点偷看） */
+.subtitle-mask-bar {
+  display: inline-block;
+  width: 100%;
+  max-width: 92%;
+  min-height: 1.35em;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--bg-mask-start) 0%, var(--bg-mask-mid) 50%, var(--bg-mask-start) 100%);
+  color: transparent;
+  position: relative;
+  overflow: hidden;
+  transition: opacity 0.18s ease, background-color 0.18s ease;
+}
+
+.subtitle-mask-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.02) 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+}
+
+.subtitle-mask-text {
+  filter: blur(7px);
+  opacity: 0.42;
+  transition: filter 0.18s ease, opacity 0.18s ease;
+  user-select: none;
+}
+
+/* 右侧无边框通透台词行：平时保持干净留白，悬停与按下时提供柔和可点反馈 */
+.transcript-cue-row {
+  padding: 8px 10px;
+  margin: 0 -10px;
+  border-radius: 12px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.transcript-cue-row:hover {
+  background-color: var(--accent-tint-subtle);
+}
+
+.transcript-cue-row:active {
+  background-color: var(--accent-tint-medium);
+  transform: scale(0.992);
+}
+
+/* 可长按查词的英文单词（禁用 iOS 系统自带长按菜单避免干扰自定义浮卡） */
+.transcript-word {
+  display: inline;
+  border-radius: 5px;
+  padding: 1px 1px;
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.transcript-word.is-selected {
+  background-color: var(--accent-tint-medium);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+
+/* 常见短语与俚语：柔和细下划线提示单击直出释义，选中呈主题色胶囊高亮 */
+.transcript-phrase {
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent-border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  border-radius: 5px;
+  padding: 1px 2px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, text-decoration-color 0.14s ease;
+}
+
+.transcript-phrase:hover {
+  background-color: var(--accent-tint-subtle);
+  text-decoration-color: var(--accent-bright);
+}
+
+.transcript-phrase.is-selected {
+  background-color: var(--accent-tint-medium);
+  text-decoration-color: var(--accent-bright);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+
+@keyframes ytlearn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: ytlearn-spin 0.9s linear infinite;
+}
+
+/* 细长滚动条 */
+.subtle-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.subtle-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 99px;
+}
+
+.subtle-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* iOS 风格开关 */
+.yt-switch {
+  width: 46px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-switch-off);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.yt-switch.is-on {
+  background-color: var(--accent);
+}
+
+.yt-switch-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  transform: translateX(0);
+  transition: transform 0.18s ease;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+}
+
+.yt-switch.is-on .yt-switch-thumb {
+  transform: translateX(18px);
+}
+
+/* 主题色滑块 */
+.yt-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background-color: var(--bg-track);
+  outline: none;
+}
+
+.yt-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+}
