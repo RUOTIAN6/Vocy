@@ -60,6 +60,9 @@ export class YouTubeStageWeb extends WebPlugin implements YouTubeStagePlugin {
   async setPlaybackRate(_options: { rate: number }): Promise<void> {}
   async setPlaybackQuality(_options: { quality: string }): Promise<void> {}
   async selectCaptionTrack(_options: { languageCode: string; baseUrl: string }): Promise<void> {}
+  async checkAuthStatus(): Promise<{ isSignedIn: boolean }> {
+    return { isSignedIn: false }
+  }
 
   async getSecret(options: { key: string }): Promise<{ value: string | null }> {
     if (typeof sessionStorage === 'undefined') {

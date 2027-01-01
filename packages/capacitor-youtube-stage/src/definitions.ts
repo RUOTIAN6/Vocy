@@ -117,6 +117,8 @@ export interface YouTubeStagePlugin {
   setPlaybackRate(options: { rate: number }): Promise<void>
   setPlaybackQuality(options: { quality: string }): Promise<void>
   selectCaptionTrack(options: { languageCode: string; baseUrl: string }): Promise<void>
+  /** 基于系统 WKWebsiteDataStore Cookie 校验真实 YouTube/Google 登录状态 */
+  checkAuthStatus(): Promise<{ isSignedIn: boolean }>
 
   /** iOS Keychain 安全密钥存取（Web 预览环境回退到 sessionStorage） */
   getSecret(options: { key: string }): Promise<{ value: string | null }>
@@ -150,6 +152,10 @@ export interface YouTubeStagePlugin {
   addListener(
     eventName: 'qualityChanged',
     listenerFunc: (event: StageQualityEvent) => void,
+  ): Promise<PluginListenerHandle>
+  addListener(
+    eventName: 'authStatusChanged',
+    listenerFunc: (event: { isSignedIn: boolean }) => void,
   ): Promise<PluginListenerHandle>
   removeAllListeners(): Promise<void>
 }

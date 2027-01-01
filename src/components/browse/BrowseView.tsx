@@ -44,6 +44,7 @@ interface BrowseViewProps {
   onChangeTheme: (theme: ThemeId) => void
   onOpenYouTubeLogin: () => void
   onStopNativeWebView?: () => void
+  onRefreshAuthStatus?: () => Promise<boolean>
   onOpenSettings: () => void
   onOpenDemoVideo: (video: DemoVideoItem) => void
   onResumeStudy: () => void
@@ -87,6 +88,7 @@ export function BrowseView({
   onChangeTheme,
   onOpenYouTubeLogin,
   onStopNativeWebView,
+  onRefreshAuthStatus,
   onOpenSettings,
   onOpenDemoVideo,
   onResumeStudy: _onResumeStudy,
@@ -476,8 +478,12 @@ export function BrowseView({
             <button
               type="button"
               onClick={() => {
-                setIsNativeLoginOpen(false)
-                onStopNativeWebView?.()
+                // NOTE: 必须在卸载/加载空白页前先检测 WKWebsiteDataStore 中的真实登录 Cookie
+                void (async () => {
+                  await onRefreshAuthStatus?.()
+                  setIsNativeLoginOpen(false)
+                  onStopNativeWebView?.()
+                })()
               }}
               style={{
                 height: '34px',

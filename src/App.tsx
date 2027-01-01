@@ -211,6 +211,7 @@ export function App() {
           onChangeTheme={(theme) => updatePreferences({ theme })}
           onOpenYouTubeLogin={player.openYouTubeLogin}
           onStopNativeWebView={player.hideNativeWebView}
+          onRefreshAuthStatus={player.refreshAuthStatus}
           onOpenSettings={handleOpenSettings}
           onOpenDemoVideo={player.openDemoVideo}
           onResumeStudy={() => setScreen('study')}

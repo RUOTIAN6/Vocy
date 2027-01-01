@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'CapacitorYoutubeStage'
-  s.version = '1.0.0'
+  s.version = '1.0.1'
   s.summary = 'Capacitor local iOS plugin providing a persistent YouTube WKWebView, subtitle extraction, and Keychain storage.'
   s.license = 'MIT'
   s.homepage = 'https://github.com/RUOTIAN6/Vocy'

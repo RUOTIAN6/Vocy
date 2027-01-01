@@ -1,6 +1,6 @@
 {
   "name": "capacitor-youtube-stage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "面向 YouTubeLearn 的 Capacitor 本地原生插件（持久化 WKWebView + 双通道字幕抓取 + iOS Keychain）",
   "type": "module",
   "main": "./src/index.ts",

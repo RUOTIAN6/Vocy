@@ -179,6 +179,9 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
   const webControllerRef = useRef<WebYouTubeController | null>(null)
   // NOTE: 记录 iframe_api onReady 之前用户提前点击播放的意图，就绪后自动补发播放
   const pendingWebPlayRef = useRef(false)
+  // NOTE: 记录已成功加载有效字幕/轨道的视频 ID，防止双通道中后返回的空结果覆盖有效字幕
+  const loadedCuesVideoIdRef = useRef<string | null>(null)
+  const loadedTracksVideoIdRef = useRef<string | null>(null)
   const captionsAbortRef = useRef<AbortController | null>(null)
   const searchAbortRef = useRef<AbortController | null>(null)
   const feedAbortRef = useRef<AbortController | null>(null)
@@ -238,9 +241,17 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       handles.push(
         await YouTubeStage.addListener('routeChanged', (ev) => {
           setCurrentUrl(ev.url)
-          setIsSignedIn(ev.isSignedIn)
+          if (ev.isSignedIn) {
+            setIsSignedIn(true)
+          }
           setLoadError(null)
           // NOTE: 不再在浏览主页或登录弹窗中因网页跳转自动切入学习页，避免误跳回官方播放页
+        }),
+      )
+
+      handles.push(
+        await YouTubeStage.addListener('authStatusChanged', (ev) => {
+          setIsSignedIn(Boolean(ev.isSignedIn))
         }),
       )
 
@@ -259,12 +270,24 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
 
       handles.push(
         await YouTubeStage.addListener('tracksLoaded', (ev) => {
+          if (ev.tracks.length === 0 && loadedTracksVideoIdRef.current === ev.videoId) {
+            return
+          }
+          if (ev.tracks.length > 0) {
+            loadedTracksVideoIdRef.current = ev.videoId
+          }
           optionsRef.current.onTracksReceived?.(ev.videoId, ev.tracks)
         }),
       )
 
       handles.push(
         await YouTubeStage.addListener('subtitlesLoaded', (ev) => {
+          if (ev.cues.length === 0 && loadedCuesVideoIdRef.current === ev.videoId) {
+            return
+          }
+          if (ev.cues.length > 0) {
+            loadedCuesVideoIdRef.current = ev.videoId
+          }
           optionsRef.current.onSubtitlesReceived?.(ev.videoId, ev.languageCode, ev.cues)
         }),
       )
@@ -301,6 +324,10 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
           initialUrl: 'about:blank',
           preferOfficialChinese,
         })
+        const authRes = await YouTubeStage.checkAuthStatus()
+        if (!disposed) {
+          setIsSignedIn(Boolean(authRes.isSignedIn))
+        }
         if (preferredQualityRef.current !== 'auto') {
           await YouTubeStage.setPlaybackQuality({ quality: preferredQualityRef.current })
         }
@@ -325,9 +352,13 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       const controller = new AbortController()
       captionsAbortRef.current = controller
 
-      optionsRef.current.onTracksReceived?.(targetVideoId, [])
-      optionsRef.current.onSubtitlesReceived?.(targetVideoId, 'en', [])
-      optionsRef.current.onOfficialTranslationReceived?.(targetVideoId, '', {})
+      if (loadedTracksVideoIdRef.current !== targetVideoId) {
+        optionsRef.current.onTracksReceived?.(targetVideoId, [])
+      }
+      if (loadedCuesVideoIdRef.current !== targetVideoId) {
+        optionsRef.current.onSubtitlesReceived?.(targetVideoId, 'en', [])
+        optionsRef.current.onOfficialTranslationReceived?.(targetVideoId, '', {})
+      }
 
       try {
         const data = await fetchYouTubeCaptions(
@@ -341,12 +372,18 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
         if (data.durationSeconds > 0) {
           setDuration(data.durationSeconds)
         }
-        optionsRef.current.onTracksReceived?.(targetVideoId, data.tracks)
-        optionsRef.current.onSubtitlesReceived?.(
-          targetVideoId,
-          data.selectedLanguageCode || 'en',
-          data.cues,
-        )
+        if (data.tracks.length > 0 || loadedTracksVideoIdRef.current !== targetVideoId) {
+          if (data.tracks.length > 0) loadedTracksVideoIdRef.current = targetVideoId
+          optionsRef.current.onTracksReceived?.(targetVideoId, data.tracks)
+        }
+        if (data.cues.length > 0 || loadedCuesVideoIdRef.current !== targetVideoId) {
+          if (data.cues.length > 0) loadedCuesVideoIdRef.current = targetVideoId
+          optionsRef.current.onSubtitlesReceived?.(
+            targetVideoId,
+            data.selectedLanguageCode || 'en',
+            data.cues,
+          )
+        }
         if (Object.keys(data.officialTranslations).length > 0) {
           optionsRef.current.onOfficialTranslationReceived?.(
             targetVideoId,
@@ -623,6 +660,8 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       setCurrentQuality('')
       setCurrentQualityLabel('')
       setAvailableQualities(DEFAULT_QUALITY_OPTIONS)
+      loadedCuesVideoIdRef.current = null
+      loadedTracksVideoIdRef.current = null
       setLoadError(null)
       onRouteEnterVideo?.(targetVideoId, title)
 
@@ -679,6 +718,23 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
       void YouTubeStage.stopPlayback()
     }
   }, [isNative])
+
+  const refreshAuthStatus = useCallback(async (): Promise<boolean> => {
+    if (!isNative) return false
+    try {
+      const res = await YouTubeStage.checkAuthStatus()
+      const signedIn = Boolean(res.isSignedIn)
+      setIsSignedIn(signedIn)
+      showToast(
+        signedIn
+          ? '已成功登录 YouTube 账号'
+          : '未检测到登录状态，请确认已在页面内完成登录',
+      )
+      return signedIn
+    } catch {
+      return false
+    }
+  }, [isNative, showToast])
 
   const openDemoVideo = useCallback(
     (video: DemoVideoItem) => {
@@ -954,6 +1010,7 @@ export function useYouTubePlayer(options: UseYouTubePlayerOptions) {
     openYouTubeLogin,
     exitStudyVideo,
     hideNativeWebView,
+    refreshAuthStatus,
     clearWebData,
     handleWebControllerReady,
     handleWebPlaybackChange,

@@ -3,6 +3,7 @@ import { Check, Eye, EyeOff, Loader2, Lock, RefreshCw, XCircle } from 'lucide-re
 import type { ApiConfig, ApiTestResult, StudyPreferences } from '@/types/subtitle'
 import { THEME_PRESETS } from '@/styles/themes'
 import { fetchAvailableModels, testApiConnection } from '@/services/translation-service'
+import { APP_VERSION } from '@/version'
 
 interface SettingsModalProps {
   apiConfig: ApiConfig
@@ -736,6 +737,17 @@ export function SettingsModal({
             >
               {confirmLogout ? '再次点击确认清除全部 YouTube 登录态与缓存' : '退出 YouTube 登录 / 清除网页数据'}
             </button>
+          </div>
+
+          <div
+            style={{
+              textAlign: 'center',
+              fontSize: '12px',
+              color: 'var(--text-dim)',
+              paddingTop: '2px',
+            }}
+          >
+            Vocy v{APP_VERSION}
           </div>
         </div>
       </div>

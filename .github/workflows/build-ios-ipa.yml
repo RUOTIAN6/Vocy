@@ -34,13 +34,25 @@ jobs:
       - name: 构建前端资源
         run: npm run build
 
+      - name: 读取版本号
+        id: meta
+        run: |
+          APP_VERSION=$(node -p "require('./package.json').version")
+          echo "version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "Building Vocy v${APP_VERSION} (build ${GITHUB_RUN_NUMBER})"
+
       - name: 生成 Capacitor iOS 工程
         run: npx cap add ios
 
-      - name: 配置 iOS Info.plist（应用名、iPad 全方向、允许自定义 API 请求）
+      - name: 配置 iOS Info.plist（应用名、版本号、iPad 全方向、允许自定义 API 请求）
         run: |
           PLIST="ios/App/App/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName YouTubeLearn" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string YouTubeLearn" "$PLIST"
+          APP_VERSION="${{ steps.meta.outputs.version }}"
+          BUILD_NUMBER="${{ steps.meta.outputs.build_number }}"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Vocy" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Vocy" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${APP_VERSION}" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER}" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${BUILD_NUMBER}" "$PLIST"
           /usr/libexec/PlistBuddy -c "Set :UIStatusBarStyle UIStatusBarStyleLightContent" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST"
@@ -63,6 +75,8 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            MARKETING_VERSION="${{ steps.meta.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.meta.outputs.build_number }}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -71,13 +85,14 @@ jobs:
 
       - name: 封装未签名 IPA
         run: |
+          IPA_NAME="YouTubeLearn-v${{ steps.meta.outputs.version }}-unsigned.ipa"
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
-          zip -qr YouTubeLearn-unsigned.ipa Payload
+          zip -qr "${IPA_NAME}" Payload
 
       - name: 上传未签名 IPA 产物
         uses: actions/upload-artifact@v4
         with:
-          name: YouTubeLearn-unsigned-ipa
-          path: YouTubeLearn-unsigned.ipa
+          name: YouTubeLearn-v${{ steps.meta.outputs.version }}-unsigned-ipa
+          path: YouTubeLearn-v${{ steps.meta.outputs.version }}-unsigned.ipa
           retention-days: 14

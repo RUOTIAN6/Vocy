@@ -1,7 +1,7 @@
 {
   "name": "youtube-learn-ipad",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "面向 iPad 的自用 YouTube 双语精听学习客户端（React + TypeScript + Capacitor）",
   "type": "module",
   "scripts": {

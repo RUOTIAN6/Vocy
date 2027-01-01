@@ -30,6 +30,7 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
         CAPPluginMethod(name: "setPlaybackRate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPlaybackQuality", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selectCaptionTrack", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checkAuthStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteSecret", returnType: CAPPluginReturnPromise),
@@ -175,6 +176,9 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
                 return
             }
             self.evaluateOnPlayer("window.__ytLearn && window.__ytLearn.setPreferOfficialChinese(\(self.preferOfficialChinese ? "true" : "false"));")
+            self.inspectAuthCookies { isSignedIn in
+                self.notifyListeners("authStatusChanged", data: ["isSignedIn": isSignedIn])
+            }
             call.resolve()
         }
     }
@@ -211,6 +215,7 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
             webView.layoutIfNeeded()
 
             if layer == "back" {
+                self.configureTransparentCapacitorWebView()
                 container.insertSubview(webView, belowSubview: capWebView)
             } else {
                 container.insertSubview(webView, aboveSubview: capWebView)
@@ -373,6 +378,51 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
         call.resolve()
     }
 
+    // MARK: - 登录态 Cookie 检测
+
+    private func inspectAuthCookies(completion: @escaping (Bool) -> Void) {
+        let authCookieNames: Set<String> = [
+            "SAPISID",
+            "__Secure-3PAPISID",
+            "SID",
+            "__Secure-3PSID",
+            "LOGIN_INFO",
+        ]
+        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+            let now = Date()
+            let signedIn = cookies.contains { cookie in
+                let domain = cookie.domain.lowercased()
+                let isTargetDomain = domain.contains("youtube.com") || domain.contains("google.com")
+                guard isTargetDomain, authCookieNames.contains(cookie.name) else {
+                    return false
+                }
+                if let expires = cookie.expiresDate, expires <= now {
+                    return false
+                }
+                if cookie.name == "LOGIN_INFO" {
+                    return cookie.value.count > 20
+                }
+                return !cookie.value.isEmpty
+            }
+            DispatchQueue.main.async {
+                completion(signedIn)
+            }
+        }
+    }
+
+    @objc func checkAuthStatus(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else {
+                call.resolve(["isSignedIn": false])
+                return
+            }
+            self.inspectAuthCookies { isSignedIn in
+                self.notifyListeners("authStatusChanged", data: ["isSignedIn": isSignedIn])
+                call.resolve(["isSignedIn": isSignedIn])
+            }
+        }
+    }
+
     // MARK: - Keychain 密钥安全存储
 
     @objc func getSecret(_ call: CAPPluginCall) {
@@ -443,9 +493,21 @@ public class YouTubeStagePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHan
     // MARK: - WKNavigationDelegate & WKUIDelegate
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // NOTE: 停止播放后会加载 about:blank 空白页，必须跳过路由刷新，避免把真实登录状态误覆盖为 false
+        guard let url = webView.url,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return
+        }
         let cleanFlag = cleanPlayerModeEnabled ? "true" : "false"
         let zhFlag = preferOfficialChinese ? "true" : "false"
         evaluateOnPlayer("window.__ytLearn && window.__ytLearn.setPreferOfficialChinese(\(zhFlag)); window.__ytLearn && window.__ytLearn.setCleanPlayerMode(\(cleanFlag)); window.__ytLearn && window.__ytLearn.refreshRoute();")
+        let host = url.host?.lowercased() ?? ""
+        if host.contains("youtube.com") || host.contains("google.com") {
+            inspectAuthCookies { [weak self] isSignedIn in
+                self?.notifyListeners("authStatusChanged", data: ["isSignedIn": isSignedIn])
+            }
+        }
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

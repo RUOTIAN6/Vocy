@@ -30,26 +30,139 @@ enum YouTubeInjectedScripts {
         lastQualitySignature: ''
       };
 
-      // Hook fetch 监听 YouTube 自身加载的 timedtext 字幕流
+      function decodeEntities(input) {
+        if (!input) return '';
+        return input
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;|&apos;/g, "'")
+          .replace(/&nbsp;/g, ' ')
+          .replace(/&#(\d+);/g, function (_m, dec) {
+            var code = Number(dec);
+            return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+          });
+      }
+
+      function finalizeInterceptedCues(raw, videoId, lang) {
+        var cleaned = raw.filter(function (item) { return item && item.text; });
+        for (var i = 0; i < cleaned.length - 1; i += 1) {
+          if (cleaned[i].endTime > cleaned[i + 1].startTime) {
+            cleaned[i].endTime = Math.max(cleaned[i].startTime + 0.3, cleaned[i + 1].startTime - 0.04);
+          }
+        }
+        return cleaned.map(function (item, idx) {
+          return {
+            id: videoId + '_' + lang + '_' + idx,
+            startTime: Number(item.startTime.toFixed(3)),
+            endTime: Number(item.endTime.toFixed(3)),
+            text: item.text
+          };
+        });
+      }
+
+      function parseInterceptedTimedText(rawText, urlStr) {
+        if (!rawText || !rawText.trim()) return;
+        var videoId = '';
+        var lang = 'en';
+        try {
+          var u = new URL(urlStr, window.location.origin);
+          videoId = u.searchParams.get('v') || '';
+          lang = u.searchParams.get('lang') || 'en';
+        } catch (err) {}
+        if (!videoId) {
+          var m = window.location.search.match(/[?&]v=([A-Za-z0-9_-]{11})/);
+          videoId = m ? m[1] : '';
+        }
+        if (!videoId) return;
+
+        var raw = [];
+        var trimmed = rawText.trim();
+        if (trimmed.charAt(0) === '{') {
+          try {
+            var json = JSON.parse(trimmed);
+            var events = json && Array.isArray(json.events) ? json.events : [];
+            for (var i = 0; i < events.length; i += 1) {
+              var ev = events[i];
+              if (!ev || !Array.isArray(ev.segs)) continue;
+              var txt = ev.segs.map(function (s) { return s.utf8 || ''; }).join('').replace(/\s+/g, ' ').trim();
+              txt = decodeEntities(txt);
+              if (!txt) continue;
+              var st = (ev.tStartMs || 0) / 1000;
+              var dur = (ev.dDurationMs || 2500) / 1000;
+              raw.push({ startTime: st, endTime: Math.max(st + 0.4, st + dur), text: txt });
+            }
+          } catch (err) {}
+        } else if (trimmed.indexOf('<p') !== -1 || trimmed.indexOf('<text') !== -1) {
+          var pRe = /<p\b[^>]*\bt="(\d+)"(?:\s+[^>]*?\bd="(\d+)")?[^>]*>([\s\S]*?)<\/p>/g;
+          var pm;
+          while ((pm = pRe.exec(trimmed)) !== null) {
+            var pst = Number(pm[1]) / 1000;
+            var pdur = pm[2] ? Number(pm[2]) / 1000 : 2.5;
+            var ptxt = decodeEntities(pm[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+            if (ptxt) raw.push({ startTime: pst, endTime: Math.max(pst + 0.4, pst + pdur), text: ptxt });
+          }
+          if (raw.length === 0) {
+            var tRe = /<text\b[^>]*\bstart="([\d.]+)"(?:\s+[^>]*?\bdur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+            var tm;
+            while ((tm = tRe.exec(trimmed)) !== null) {
+              var tst = Number(tm[1]);
+              var tdur = tm[2] ? Number(tm[2]) : 2.5;
+              var ttxt = decodeEntities(tm[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+              if (ttxt) raw.push({ startTime: tst, endTime: Math.max(tst + 0.4, tst + tdur), text: ttxt });
+            }
+          }
+        }
+
+        if (raw.length > 0) {
+          var cues = finalizeInterceptedCues(raw, videoId, lang);
+          if (/^zh/i.test(lang)) {
+            post('officialTrackRaw', { videoId: videoId, languageCode: lang, cues: cues });
+          } else {
+            post('subtitlesLoaded', { videoId: videoId, languageCode: lang, cues: cues });
+          }
+        }
+      }
+
+      // Hook fetch 监听并直接读取 YouTube 自身带 pot= 令牌的 timedtext 字幕响应体
       var origFetch = window.fetch;
       if (typeof origFetch === 'function') {
         window.fetch = function () {
           var req = arguments[0];
           var url = typeof req === 'string' ? req : (req && req.url ? req.url : '');
-          if (url && url.indexOf('/api/timedtext') !== -1) {
+          var isTimedText = Boolean(url && url.indexOf('/api/timedtext') !== -1);
+          if (isTimedText) {
             window.__ytLearnState.lastTimedTextUrl = url;
-            post('timedtextIntercepted', { url: url });
           }
-          return origFetch.apply(this, arguments);
+          var resultPromise = origFetch.apply(this, arguments);
+          if (isTimedText && resultPromise && typeof resultPromise.then === 'function') {
+            resultPromise.then(function (resp) {
+              try {
+                if (resp && resp.ok && typeof resp.clone === 'function') {
+                  resp.clone().text().then(function (text) {
+                    parseInterceptedTimedText(text, url);
+                  }).catch(function () {});
+                }
+              } catch (err) {}
+            }).catch(function () {});
+          }
+          return resultPromise;
         };
       }
 
-      // Hook XMLHttpRequest 作为旧版播放器接口兜底
+      // Hook XMLHttpRequest 作为旧版播放器接口兜底（同样直接读取响应体）
       var origOpen = XMLHttpRequest.prototype.open;
       XMLHttpRequest.prototype.open = function (method, url) {
         if (typeof url === 'string' && url.indexOf('/api/timedtext') !== -1) {
           window.__ytLearnState.lastTimedTextUrl = url;
-          post('timedtextIntercepted', { url: url });
+          this.addEventListener('load', function () {
+            try {
+              if (this.status >= 200 && this.status < 300 && typeof this.responseText === 'string') {
+                parseInterceptedTimedText(this.responseText, url);
+              }
+            } catch (err) {}
+          });
         }
         return origOpen.apply(this, arguments);
       };
@@ -90,6 +203,14 @@ enum YouTubeInjectedScripts {
       }
 
       function detectSignedIn() {
+        try {
+          if (window.ytcfg && typeof window.ytcfg.get === 'function' && window.ytcfg.get('LOGGED_IN') === true) {
+            return true;
+          }
+        } catch (err) {}
+        if (document.cookie && /(?:^|;\s*)(?:SAPISID|__Secure-3PAPISID)=[^;]+/.test(document.cookie)) {
+          return true;
+        }
         return Boolean(
           document.querySelector('button#avatar-btn') ||
           document.querySelector('ytd-topbar-menu-button-renderer img#img')
@@ -119,13 +240,15 @@ enum YouTubeInjectedScripts {
         if (!existing) {
           var style = document.createElement('style');
           style.id = STYLE_ID;
+          // NOTE: 仅将 #movie_player 与 video.html5-main-video 固定铺满视口，
+          // 切勿给 #columns/#primary/#player-container 加 position:fixed+background:#000 避免产生纯黑层挡住视频画面
           style.textContent = [
             'html.yt-learn-clean-active, html.yt-learn-clean-active body { overflow: hidden !important; background: #000 !important; margin: 0 !important; padding: 0 !important; width: 100vw !important; height: 100vh !important; }',
             'html.yt-learn-clean-active ytd-masthead, html.yt-learn-clean-active #masthead-container, html.yt-learn-clean-active #secondary, html.yt-learn-clean-active #below, html.yt-learn-clean-active #comments, html.yt-learn-clean-active #related, html.yt-learn-clean-active ytd-mini-guide-renderer, html.yt-learn-clean-active tp-yt-app-drawer, html.yt-learn-clean-active ytd-consent-bump-v2-lightbox { display: none !important; }',
-            'html.yt-learn-clean-active ytd-page-manager { margin-top: 0 !important; margin-left: 0 !important; }',
-            'html.yt-learn-clean-active ytd-watch-flexy #columns, html.yt-learn-clean-active ytd-watch-flexy #primary, html.yt-learn-clean-active ytd-watch-flexy #primary-inner, html.yt-learn-clean-active ytd-watch-flexy #player, html.yt-learn-clean-active ytd-watch-flexy #player-container-outer, html.yt-learn-clean-active ytd-watch-flexy #player-container-inner, html.yt-learn-clean-active ytd-watch-flexy #player-container, html.yt-learn-clean-active ytd-watch-flexy #ytd-player, html.yt-learn-clean-active #movie_player, html.yt-learn-clean-active .html5-video-container { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; z-index: 999999 !important; background: #000 !important; }',
+            'html.yt-learn-clean-active #movie_player, html.yt-learn-clean-active .html5-video-player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; z-index: 2147483646 !important; background: #000 !important; }',
+            'html.yt-learn-clean-active .html5-video-container { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; background: transparent !important; z-index: 1 !important; }',
             'html.yt-learn-clean-active .ytp-chrome-bottom, html.yt-learn-clean-active .ytp-chrome-top, html.yt-learn-clean-active .ytp-fullscreen-button, html.yt-learn-clean-active .ytp-ce-element, html.yt-learn-clean-active .ytp-caption-window-container, html.yt-learn-clean-active .ytp-cued-thumbnail-overlay, html.yt-learn-clean-active .ytp-pause-overlay, html.yt-learn-clean-active .ytp-watermark, html.yt-learn-clean-active .ytp-gradient-top, html.yt-learn-clean-active .ytp-gradient-bottom, html.yt-learn-clean-active .ytp-spinner { display: none !important; opacity: 0 !important; pointer-events: none !important; }',
-            'html.yt-learn-clean-active video.html5-main-video { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; background: #000 !important; opacity: 1 !important; visibility: visible !important; z-index: 1 !important; }'
+            'html.yt-learn-clean-active video.html5-main-video { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; opacity: 1 !important; visibility: visible !important; z-index: 2147483647 !important; }'
           ].join('\n');
           document.head.appendChild(style);
         }
@@ -306,7 +429,20 @@ enum YouTubeInjectedScripts {
 
         fetchTrackCues(videoId, preferred).then(function (cues) {
           if (extractVideoId(window.location.href) !== videoId) return;
-          post('subtitlesLoaded', { videoId: videoId, languageCode: preferred.languageCode, cues: cues });
+          if (cues.length > 0) {
+            post('subtitlesLoaded', { videoId: videoId, languageCode: preferred.languageCode, cues: cues });
+          } else {
+            // NOTE: 直接 fetch 缺少播放器 pot= 令牌时会返回空体；驱动播放器自行开启隐藏字幕轨以触发拦截器捕获
+            try {
+              var player = getPlayerApi();
+              if (player && typeof player.loadModule === 'function') {
+                player.loadModule('captions');
+              }
+              if (player && typeof player.setOption === 'function') {
+                player.setOption('captions', 'track', { languageCode: preferred.languageCode });
+              }
+            } catch (err) {}
+          }
 
           if (state.preferOfficialChinese && cues.length > 0) {
             var zhTrack = pickChineseTrack(tracks);

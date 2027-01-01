@@ -184,7 +184,16 @@ export async function fetchYouTubeCaptions(
     if (resp.status < 200 || resp.status >= 300) {
       throw new Error(`获取 YouTube 视频信息失败（HTTP ${resp.status}）`)
     }
-    const { title, durationSeconds, tracks } = parseInnertubePlayerTracks(resp.data, videoId)
+    // NOTE: iOS 上 CapacitorHttp 有时会返回未解析的 JSON 字符串，必须先解析再提取字幕轨
+    let parsedBody: unknown = resp.data
+    if (typeof parsedBody === 'string') {
+      try {
+        parsedBody = JSON.parse(parsedBody)
+      } catch {
+        throw new Error('解析 YouTube 视频信息失败')
+      }
+    }
+    const { title, durationSeconds, tracks } = parseInnertubePlayerTracks(parsedBody, videoId)
     const preferred = pickPreferredCaptionTrack(tracks)
     if (!preferred) {
       return {
